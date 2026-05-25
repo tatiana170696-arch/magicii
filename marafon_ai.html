@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Магия ИИ · Марафон</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300&family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #07050f;
+  --gold: #c8923a;
+  --gold-l: #e8b85c;
+  --gold-p: #f5d89a;
+  --text: #e4d8c4;
+  --dim: #7a6e60;
+  --card: rgba(18,10,36,0.88);
+  --border: rgba(200,146,58,0.22);
+  --r: 16px;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; }
+body {
+  font-family: 'Jost', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* ── Stars ── */
+#stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.star {
+  position: absolute; background: #fff; border-radius: 50%;
+  animation: twinkle var(--d,3s) ease-in-out var(--dl,0s) infinite;
+  opacity: 0;
+}
+@keyframes twinkle {
+  0%,100% { opacity: 0; transform: scale(.5); }
+  50%      { opacity: var(--op,.7); transform: scale(1); }
+}
+
+/* ── Nebulas ── */
+.neb {
+  position: fixed; border-radius: 50%;
+  filter: blur(90px); pointer-events: none; z-index: 0;
+}
+.n1 { width:420px; height:420px; background:#5a1a90; top:-120px; right:-120px; opacity:.1; }
+.n2 { width:320px; height:320px; background:#1a3a80; bottom:60px;  left:-80px;  opacity:.1; }
+.n3 { width:180px; height:180px; background:#803a00; top:45%; left:50%; transform:translateX(-50%); opacity:.07; }
+
+/* ── App shell ── */
+#app { position: relative; z-index: 1; min-height: 100vh; }
+
+/* ── Header ── */
+.hdr { padding: 22px 20px 0; text-align: center; }
+.hdr-gem { font-size: 34px; display:block; animation: float 4s ease-in-out infinite; }
+@keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-7px)} }
+.hdr-title { font-family:'Cormorant Garamond',serif; font-size:21px; font-weight:300; color:var(--gold-p); margin-top:6px; letter-spacing:.04em; }
+.hdr-sub   { font-size:10px; color:var(--dim); letter-spacing:.14em; text-transform:uppercase; margin-top:3px; }
+
+/* ── Overall progress ── */
+.prog-sec { padding: 18px 20px 0; }
+.prog-row { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:9px; }
+.prog-lbl { font-size:10px; color:var(--dim); letter-spacing:.09em; text-transform:uppercase; }
+.prog-pct { font-family:'Cormorant Garamond',serif; font-size:19px; color:var(--gold); }
+.prog-track { height:3px; background:rgba(255,255,255,.07); border-radius:2px; overflow:hidden; }
+.prog-fill  {
+  height:100%; border-radius:2px;
+  background: linear-gradient(90deg, var(--gold), var(--gold-p));
+  transition: width .7s cubic-bezier(.4,0,.2,1);
+  position: relative;
+}
+.prog-fill::after {
+  content:''; position:absolute; right:0; top:-2px;
+  width:7px; height:7px; background:var(--gold-p); border-radius:50%;
+  box-shadow: 0 0 8px var(--gold);
+}
+
+/* ── All-done strip ── */
+.all-done { display:none; text-align:center; padding:14px 20px 0; }
+.all-done.on { display:block; }
+.all-done span { font-family:'Cormorant Garamond',serif; font-size:14px; color:var(--gold); font-style:italic; }
+
+/* ── Day grid ── */
+.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 14px 16px 36px;
+}
+
+/* ── Day card ── */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 15px 13px;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  position: relative; overflow: hidden;
+  transition: transform .18s, border-color .25s, box-shadow .25s;
+}
+.card::before {
+  content:''; position:absolute; inset:0;
+  background: linear-gradient(135deg, rgba(200,146,58,.06) 0%, transparent 55%);
+  pointer-events:none;
+}
+.card:active { transform: scale(.96); }
+.card.done   { border-color: rgba(200,146,58,.5); box-shadow: 0 0 18px rgba(200,146,58,.13); }
+.card.done::after {
+  content:'✦'; position:absolute; top:11px; right:13px;
+  font-size:10px; color:var(--gold); opacity:.9;
+}
+.card.wide { grid-column: 1/-1; }
+
+.c-num   { font-size:9px; color:var(--gold); text-transform:uppercase; letter-spacing:.12em; font-weight:600; margin-bottom:7px; }
+.c-emoji { font-size:24px; display:block; margin-bottom:8px; }
+.c-title { font-family:'Cormorant Garamond',serif; font-size:15px; font-weight:600; color:var(--gold-p); line-height:1.3; margin-bottom:3px; }
+.c-sub   { font-size:10px; color:var(--dim); line-height:1.3; margin-bottom:13px; }
+.c-foot  { display:flex; align-items:center; gap:8px; }
+
+/* ── Arc SVG ── */
+.arc { width:28px; height:28px; flex-shrink:0; }
+.arc svg { width:100%; height:100%; transform:rotate(-90deg); }
+.a-bg   { fill:none; stroke:rgba(255,255,255,.07); stroke-width:2.5; }
+.a-fill { fill:none; stroke:var(--gold); stroke-width:2.5; stroke-linecap:round; transition:stroke-dashoffset .5s; }
+.c-count { font-size:10px; color:var(--dim); }
+.c-count b { color:var(--gold); font-weight:500; }
+
+/* ── Detail panel ── */
+#panel {
+  position: fixed; inset:0; z-index:20;
+  background: rgba(7,5,15,.97);
+  transform: translateY(100%);
+  transition: transform .38s cubic-bezier(.4,0,.2,1);
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+}
+#panel.open { transform: translateY(0); }
+
+.p-hdr {
+  display:flex; align-items:center; gap:12px;
+  padding: 14px 18px;
+  position: sticky; top:0;
+  background: rgba(7,5,15,.92);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(200,146,58,.1);
+  z-index:2;
+}
+.p-back {
+  width:36px; height:36px; border-radius:50%;
+  background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.1);
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; flex-shrink:0; font-size:18px; color:var(--text);
+  transition: background .2s;
+}
+.p-back:active { background:rgba(255,255,255,.12); }
+.p-info { flex:1; }
+.p-lbl   { font-size:9px; color:var(--gold); text-transform:uppercase; letter-spacing:.12em; margin-bottom:1px; }
+.p-title { font-family:'Cormorant Garamond',serif; font-size:19px; color:var(--gold-p); font-weight:600; }
+.p-em    { font-size:30px; }
+
+/* ── Mini progress ── */
+.mp { display:flex; align-items:center; gap:10px; padding:14px 18px 0; }
+.mp-track { flex:1; height:2px; background:rgba(255,255,255,.07); border-radius:1px; overflow:hidden; }
+.mp-fill  { height:100%; background:linear-gradient(90deg,var(--gold),var(--gold-p)); border-radius:1px; transition:width .4s ease; }
+.mp-lbl   { font-size:11px; color:var(--dim); white-space:nowrap; min-width:40px; text-align:right; }
+
+/* ── Tasks ── */
+.tasks { padding: 8px 18px 24px; }
+.task {
+  display:flex; align-items:flex-start; gap:13px;
+  padding: 13px 0; border-bottom:1px solid rgba(255,255,255,.045);
+  cursor:pointer;
+}
+.task:last-child { border-bottom:none; }
+.task:active { opacity:.65; }
+.chk {
+  width:22px; height:22px; flex-shrink:0;
+  border:1.5px solid rgba(200,146,58,.38); border-radius:6px;
+  display:flex; align-items:center; justify-content:center;
+  margin-top:1px; transition: all .22s; background:transparent;
+}
+.chk.on { background:var(--gold); border-color:var(--gold); }
+.chk.on::after {
+  content:''; width:5px; height:9px;
+  border:2px solid #07050f; border-top:none; border-left:none;
+  transform: rotate(45deg) translateY(-1px);
+}
+.t-txt { font-size:14px; color:var(--text); line-height:1.5; flex:1; font-weight:300; transition:color .22s; }
+.t-txt.done { color:var(--dim); text-decoration:line-through; text-decoration-color:rgba(200,146,58,.28); }
+
+/* ── Completion banner ── */
+.banner {
+  display:none; margin:8px 18px 8px; padding:20px 18px;
+  background:linear-gradient(135deg,rgba(200,146,58,.14),rgba(200,146,58,.04));
+  border:1px solid rgba(200,146,58,.38); border-radius:var(--r);
+  text-align:center;
+}
+.banner.on { display:block; animation: fadeUp .45s ease; }
+@keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+.ban-star { font-size:26px; display:block; margin-bottom:8px; }
+.ban-txt  { font-family:'Cormorant Garamond',serif; font-size:15px; color:var(--gold-p); font-style:italic; line-height:1.55; }
+</style>
+</head>
+<body>
+
+<div id="stars"></div>
+<div class="neb n1"></div>
+<div class="neb n2"></div>
+<div class="neb n3"></div>
+
+<div id="app">
+  <!-- ── Overview ── -->
+  <div id="view-main">
+    <div class="hdr">
+      <span class="hdr-gem">🔮</span>
+      <div class="hdr-title">Магия ИИ · 7 дней</div>
+      <div class="hdr-sub">Марафон внедрения</div>
+    </div>
+
+    <div class="prog-sec">
+      <div class="prog-row">
+        <span class="prog-lbl">Общий прогресс</span>
+        <span class="prog-pct" id="o-pct">0%</span>
+      </div>
+      <div class="prog-track"><div class="prog-fill" id="o-bar" style="width:0%"></div></div>
+    </div>
+
+    <div class="all-done" id="all-done">
+      <span>✨ Все 7 дней пройдены. Система запущена.</span>
+    </div>
+
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <!-- ── Detail panel ── -->
+  <div id="panel">
+    <div class="p-hdr">
+      <div class="p-back" id="p-back">←</div>
+      <div class="p-info">
+        <div class="p-lbl"  id="p-lbl">День 1</div>
+        <div class="p-title" id="p-title">Настрой AI под себя</div>
+      </div>
+      <div class="p-em" id="p-em">🎯</div>
+    </div>
+
+    <div class="mp">
+      <div class="mp-track"><div class="mp-fill" id="mp-fill" style="width:0%"></div></div>
+      <span class="mp-lbl" id="mp-lbl">0 / 0</span>
+    </div>
+
+    <div class="banner" id="banner">
+      <span class="ban-star">⭐</span>
+      <div class="ban-txt" id="ban-txt"></div>
+    </div>
+
+    <div class="tasks" id="tasks"></div>
+  </div>
+</div>
+
+<script>
+// ══════════════ DATA ══════════════
+const DAYS = [
+  {
+    id:1, emoji:'🎯', title:'Настрой AI под себя', sub:'Системный промпт',
+    mot:'Нейросеть знает кто ты. Это уже 80% успеха 🔮',
+    tasks:[
+      'Создай папку «Мои нейросети» на компьютере',
+      'Запиши голосовое с ответами на все вопросы (5–15 мин, Telegram → Избранное)',
+      'Расшифруй голосовое через Буквицу (bukvitsa.ru)',
+      'Создай системный промпт через Claude',
+      'Загрузи промпт в Claude: Settings → Custom Instructions',
+      'Загрузи промпт в ChatGPT: Settings → Персонализация → Пользовательские инструкции',
+      'Проверь: спроси «Что ты знаешь обо мне?» в новом чате',
+      'Сохрани системный промпт в папку «Мои нейросети»'
+    ]
+  },
+  {
+    id:2, emoji:'📁', title:'Создай проект в Claude', sub:'Папка с памятью',
+    mot:'Проект создан. Твой AI-помощник всегда в контексте ✨',
+    tasks:[
+      'Открой claude.ai и зайди в раздел Projects',
+      'Создай новый проект — дай ему название (например «Мой контент»)',
+      'Вставь системный промпт из Дня 1 в инструкции проекта',
+      'Загрузи 5–10 лучших своих постов в проект',
+      'Загрузи описание своих услуг и аудитории',
+      'Проверь: спроси «Что ты знаешь о моей работе?» в новом чате внутри проекта'
+    ]
+  },
+  {
+    id:3, emoji:'🎙', title:'Контент из голосового', sub:'Пост за 2 минуты',
+    mot:'Схема работает. Повторяй каждый день — контент создаёт себя сам 🎙',
+    tasks:[
+      'Запиши голосовое 2–3 минуты на любую рабочую тему',
+      'Расшифруй через Буквицу',
+      'Вставь расшифровку в Claude с промптом для поста',
+      'Опубликуй или сохрани готовый пост'
+    ]
+  },
+  {
+    id:4, emoji:'📋', title:'Файл для клиента', sub:'Документ за 15 минут',
+    mot:'Клиенты будут в восторге. Ты уже выделяешься среди других 📋',
+    tasks:[
+      'Запиши созвон с клиентом (Zoom, TeleBoss или другой)',
+      'Загрузи запись в Буквицу — получи расшифровку',
+      'Вставь расшифровку в Claude с промптом для файла',
+      'Проверь и отредактируй документ',
+      'Отправь готовый файл клиенту'
+    ]
+  },
+  {
+    id:5, emoji:'🤖', title:'GPT-ассистент', sub:'Пишет твоим голосом',
+    mot:'Твой копирайтер обучен. Можно даже продавать его коллегам 🤖',
+    tasks:[
+      'Отбери 30–50 лучших постов за последние 6–12 месяцев',
+      'Подготовь 2–3 антипримера (тексты в нелюбимом стиле)',
+      'Открой ChatGPT → Explore GPTs → Create a GPT',
+      'Вставь промпт для создания копирайтера из методички',
+      'Загрузи системный промпт и файлы с постами в ассистента',
+      'Протестируй: вставь расшифровку и попроси сделать пост'
+    ]
+  },
+  {
+    id:6, emoji:'⚡', title:'Интерактивный инструмент', sub:'GitHub Pages — бесплатно',
+    mot:'Твой инструмент работает 24/7. Даже пока ты спишь ⚡',
+    tasks:[
+      'Выбери идею инструмента для своей ниши (из методички)',
+      'Создай HTML через Claude или ChatGPT с главным промптом',
+      'Зарегистрируйся на github.com',
+      'Создай новый репозиторий',
+      'Загрузи HTML-файл в репозиторий',
+      'Настрой GitHub Pages: Settings → Pages → main → Save',
+      'Добавь ссылку на инструмент в свои соцсети'
+    ]
+  },
+  {
+    id:7, emoji:'📅', title:'Контент-план для прогрева', sub:'Стратегия на месяц',
+    mot:'Марафон завершён. Система запущена. Магия ИИ — теперь часть тебя 🔮✨',
+    tasks:[
+      'Открой проект «Мой контент» в Claude',
+      'Создай контент-план на месяц с промптом из методички',
+      'Настрой систему: план → голосовое → Буквица → пост',
+      'Напиши пост-анонс своего инструмента',
+      'Добавь ссылку на инструмент в шапку профиля'
+    ]
+  }
+];
+
+// ══════════════ STATE ══════════════
+const KEY = 'marafon_ai_magic_v1';
+let state = {};
+let cur = null;
+
+function load() {
+  try { const s = localStorage.getItem(KEY); if (s) state = JSON.parse(s); } catch(e){}
+  DAYS.forEach(d => {
+    if (!state[d.id]) state[d.id] = {};
+    d.tasks.forEach((_,i) => { if (state[d.id][i] === undefined) state[d.id][i] = false; });
+  });
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e){} }
+
+function dayProg(id) {
+  const d = DAYS.find(x=>x.id===id);
+  const done = d.tasks.filter((_,i)=>state[id][i]).length;
+  return { done, total:d.tasks.length, pct: Math.round(done/d.tasks.length*100) };
+}
+function overallProg() {
+  let done=0, total=0;
+  DAYS.forEach(d=>{ const p=dayProg(d.id); done+=p.done; total+=p.total; });
+  return { done, total, pct: total ? Math.round(done/total*100) : 0 };
+}
+
+// ══════════════ STARS ══════════════
+function makeStars() {
+  const c = document.getElementById('stars');
+  for (let i=0; i<90; i++) {
+    const s = document.createElement('div');
+    s.className = 'star';
+    const sz = Math.random()*2.2+0.4;
+    s.style.cssText = `
+      width:${sz}px; height:${sz}px;
+      left:${Math.random()*100}%; top:${Math.random()*100}%;
+      --d:${(Math.random()*3+2).toFixed(1)}s;
+      --dl:${(Math.random()*5).toFixed(1)}s;
+      --op:${(Math.random()*.6+0.25).toFixed(2)};
+    `;
+    c.appendChild(s);
+  }
+}
+
+// ══════════════ HAPTIC ══════════════
+function haptic(type='light') {
+  try { window.Telegram?.WebApp?.HapticFeedback?.impactOccurred(type); } catch(e){}
+}
+function hapticNotify(type='success') {
+  try { window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred(type); } catch(e){}
+}
+
+// ══════════════ RENDER OVERVIEW ══════════════
+function renderOverview() {
+  const op = overallProg();
+  document.getElementById('o-pct').textContent = op.pct + '%';
+  document.getElementById('o-bar').style.width  = op.pct + '%';
+  document.getElementById('all-done').classList.toggle('on', op.pct===100);
+
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  const C = 2*Math.PI*10;
+
+  DAYS.forEach((day, idx) => {
+    const p = dayProg(day.id);
+    const done = p.done===p.total;
+    const isLast = idx===DAYS.length-1;
+    const offset = C*(1 - p.pct/100);
+
+    const card = document.createElement('div');
+    card.className = 'card' + (done?' done':'') + (isLast?' wide':'');
+    card.innerHTML = `
+      <div class="c-num">День ${day.id}</div>
+      <span class="c-emoji">${day.emoji}</span>
+      <div class="c-title">${day.title}</div>
+      <div class="c-sub">${day.sub}</div>
+      <div class="c-foot">
+        <div class="arc"><svg viewBox="0 0 24 24">
+          <circle class="a-bg" cx="12" cy="12" r="10"/>
+          <circle class="a-fill" cx="12" cy="12" r="10"
+            stroke-dasharray="${C.toFixed(2)}"
+            stroke-dashoffset="${offset.toFixed(2)}"/>
+        </svg></div>
+        <span class="c-count"><b>${p.done}</b> / ${p.total} шагов</span>
+      </div>`;
+    card.addEventListener('click', ()=>openDay(day.id));
+    grid.appendChild(card);
+  });
+}
+
+// ══════════════ OPEN / CLOSE DAY ══════════════
+function openDay(id) {
+  cur = id;
+  const day = DAYS.find(d=>d.id===id);
+  document.getElementById('p-lbl').textContent   = 'День ' + day.id;
+  document.getElementById('p-title').textContent = day.title;
+  document.getElementById('p-em').textContent    = day.emoji;
+  renderTasks(day);
+  const panel = document.getElementById('panel');
+  panel.classList.add('open');
+  panel.scrollTop = 0;
+  try { window.Telegram?.WebApp?.BackButton?.show(); } catch(e){}
+  haptic('light');
+}
+
+function closeDay() {
+  document.getElementById('panel').classList.remove('open');
+  cur = null;
+  try { window.Telegram?.WebApp?.BackButton?.hide(); } catch(e){}
+  renderOverview();
+}
+
+// ══════════════ RENDER TASKS ══════════════
+function renderTasks(day) {
+  const container = document.getElementById('tasks');
+  container.innerHTML = '';
+  day.tasks.forEach((txt,i) => {
+    const done = state[day.id][i];
+    const item = document.createElement('div');
+    item.className = 'task';
+    item.innerHTML = `
+      <div class="chk ${done?'on':''}"></div>
+      <div class="t-txt ${done?'done':''}">${txt}</div>`;
+    item.addEventListener('click', ()=>toggle(day.id, i));
+    container.appendChild(item);
+  });
+  refreshDayUI(day.id);
+}
+
+function toggle(dayId, i) {
+  state[dayId][i] = !state[dayId][i];
+  save();
+  const items = document.querySelectorAll('.task');
+  const item  = items[i];
+  if (item) {
+    item.querySelector('.chk').classList.toggle('on', state[dayId][i]);
+    item.querySelector('.t-txt').classList.toggle('done', state[dayId][i]);
+  }
+  haptic(state[dayId][i] ? 'medium' : 'light');
+  refreshDayUI(dayId);
+}
+
+function refreshDayUI(dayId) {
+  const p = dayProg(dayId);
+  document.getElementById('mp-fill').style.width = p.pct + '%';
+  document.getElementById('mp-lbl').textContent  = p.done + ' / ' + p.total;
+  const day = DAYS.find(d=>d.id===dayId);
+  const banner = document.getElementById('banner');
+  const wasOn  = banner.classList.contains('on');
+  const isNowOn = p.done===p.total;
+  banner.classList.toggle('on', isNowOn);
+  if (isNowOn) document.getElementById('ban-txt').textContent = day.mot;
+  if (isNowOn && !wasOn) hapticNotify('success');
+}
+
+// ══════════════ INIT ══════════════
+function init() {
+  try {
+    const tg = window.Telegram?.WebApp;
+    if (tg) { tg.ready(); tg.expand(); tg.BackButton.onClick(closeDay); }
+  } catch(e){}
+
+  document.getElementById('p-back').addEventListener('click', closeDay);
+
+  makeStars();
+  load();
+  renderOverview();
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
